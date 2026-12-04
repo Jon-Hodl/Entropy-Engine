@@ -18,7 +18,7 @@ The BIP39 English wordlist contains exactly **2048 words**, so each 11-bit numbe
 
 ## Live demo
 
-Hosted on GitHub Pages: <https://jon-hodl.github.io/entropy-engine/>
+Hosted on GitHub Pages: <https://jon-hodl.github.io/Entropy-Engine/>
 
 ## More Bitcoin Education
 
