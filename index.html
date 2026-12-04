@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Entropy Engine — Visualize Bitcoin Seed Phrase Generation</title>
+  <meta name="description" content="See how 11 coin flips generate one Bitcoin seed phrase word using BIP39 entropy.">
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --surface: #151b29;
+      --card: #1e2538;
+      --border: #2a3247;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --bitcoin-orange: #f7931a;
+      --green: #4ade80;
+      --red: #f87171;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    a { color: var(--bitcoin-orange); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    /* Compact widget app bar */
+    .widget-app-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-wrap: wrap;
+    }
+
+    .widget-app-bar .widget-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .widget-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .why-btn, .donate-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 0.5rem 1rem;
+      border-radius: 999px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+
+    .why-btn:hover {
+      border-color: var(--bitcoin-orange);
+      color: var(--bitcoin-orange);
+    }
+
+    .donate-btn {
+      border-color: var(--bitcoin-orange);
+      color: var(--bitcoin-orange);
+    }
+
+    .donate-btn:hover {
+      background: var(--bitcoin-orange);
+      color: #fff;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2rem 1rem 4rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .card h2 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .bits-grid {
+      display: grid;
+      grid-template-columns: repeat(11, 1fr);
+      gap: 0.75rem;
+    }
+
+    @media (max-width: 900px) {
+      .bits-grid { grid-template-columns: repeat(6, 1fr); }
+    }
+
+    @media (max-width: 600px) {
+      .bits-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .bit-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem 0.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      user-select: none;
+    }
+
+    .bit-box:hover {
+      border-color: var(--bitcoin-orange);
+    }
+
+    .bit-box.active {
+      background: rgba(247, 147, 26, 0.12);
+      border-color: var(--bitcoin-orange);
+    }
+
+    .bit-position {
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 0.5rem;
+      font-weight: 600;
+    }
+
+    .bit-value {
+      font-size: 1.75rem;
+      font-weight: 800;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .bit-math {
+      font-size: 0.65rem;
+      color: var(--muted);
+      margin-top: 0.5rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 0.75rem 1.25rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: var(--bitcoin-orange);
+      color: #000;
+    }
+
+    .btn-primary:hover { opacity: 0.9; }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover { border-color: var(--bitcoin-orange); color: var(--bitcoin-orange); }
+
+    .calc-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0.6rem 0;
+      border-bottom: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9rem;
+    }
+
+    .calc-row:last-child { border-bottom: none; }
+
+    .calc-bit { color: var(--bitcoin-orange); font-weight: 700; min-width: 60px; }
+    .calc-formula { color: var(--muted); flex: 1; text-align: left; }
+    .calc-result { color: var(--green); font-weight: 600; min-width: 60px; text-align: right; }
+
+    .final-result {
+      text-align: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-top: 1.5rem;
+    }
+
+    .final-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 0.5rem;
+    }
+
+    .final-number {
+      font-size: 3rem;
+      font-weight: 800;
+      color: var(--bitcoin-orange);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .bip39-word {
+      font-size: 2.25rem;
+      font-weight: 800;
+      color: var(--green);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      margin-top: 0.5rem;
+    }
+
+    .index-toggle-row {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.75rem;
+      margin-top: 0.75rem;
+    }
+
+    .index-toggle-row span {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+    }
+
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      transition: 0.3s;
+      border-radius: 24px;
+    }
+
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      left: 2px;
+      bottom: 2px;
+      background: var(--muted);
+      transition: 0.3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .toggle-slider {
+      background: rgba(247, 147, 26, 0.2);
+      border-color: var(--bitcoin-orange);
+    }
+
+    input:checked + .toggle-slider:before {
+      transform: translateX(20px);
+      background: var(--bitcoin-orange);
+    }
+
+    .explanation p {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .explanation p:last-child { margin-bottom: 0; }
+
+    .explanation code {
+      background: var(--card);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      color: var(--bitcoin-orange);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.875rem;
+      padding-top: 1rem;
+    }
+
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      z-index: 300;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      max-width: 560px;
+      width: 100%;
+      padding: 1.5rem;
+      position: relative;
+    }
+
+    .modal h2 {
+      font-size: 1.35rem;
+      margin-bottom: 1rem;
+      color: var(--bitcoin-orange);
+    }
+
+    .modal p {
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: 0.75rem;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 0.75rem;
+      right: 1rem;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 1.5rem;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="widget-app-bar">
+    <div class="widget-title">Entropy Engine</div>
+    <div class="widget-actions">
+      <button class="why-btn" id="why-btn">Why</button>
+      <button class="donate-btn" id="donate-btn">Donate</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <h2>11 Coin Flips = 1 BIP39 Word</h2>
+      <p class="subtitle">Each flip creates 1 bit of entropy. Click a box to flip it, or use the buttons below.</p>
+      <div class="bits-grid" id="bitsGrid"></div>
+      <div class="controls">
+        <button class="btn btn-primary" onclick="flipAllCoins()">🪙 Flip All Coins</button>
+        <button class="btn btn-secondary" onclick="clearAll()">0️⃣ Set All to 0</button>
+        <button class="btn btn-secondary" onclick="setAllOnes()">1️⃣ Set All to 1</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Calculation</h2>
+      <div id="calculation"></div>
+      <div class="final-result">
+        <div class="final-label">Index</div>
+        <div class="final-number" id="finalNumber">0</div>
+        <div id="finalRange" style="color: var(--muted); font-size: 0.875rem;">Range: 0 to 2047</div>
+
+        <div style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border);">
+          <div class="final-label" style="color: var(--green);">BIP39 Word</div>
+          <div class="bip39-word" id="bip39Word">abandon</div>
+          <div class="index-toggle-row">
+            <span>0-based</span>
+            <label class="toggle-switch">
+              <input type="checkbox" id="indexToggle" onchange="toggleIndex()">
+              <span class="toggle-slider"></span>
+            </label>
+            <span id="indexValue" style="color: var(--bitcoin-orange); font-weight: 600;">0-based</span>
+          </div>
+          <div style="font-size: 0.8rem; color: var(--muted); margin-top: 0.5rem;">
+            Maps to a specific word in the <a href="https://github.com/bitcoin/bips/blob/master/bip-0039/english.txt" target="_blank">BIP39 English wordlist</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card explanation">
+      <h2>How It Works</h2>
+      <p>
+        Each coin flip represents <strong>1 bit</strong> of binary data. Flipping 11 coins creates an 11-bit binary number,
+        giving <code>2^11 = 2048</code> possible values (0 to 2047).
+      </p>
+      <p>
+        The BIP39 wordlist contains exactly 2048 words, so every 11-bit number maps to exactly one word.
+        A standard 12-word seed phrase therefore needs <code>12 × 11 = 132 bits</code> of entropy — or <strong>132 coin flips</strong>.
+      </p>
+      <p>
+        This tool lets you see that process one word at a time: entropy in, seed word out.
+      </p>
+    </div>
+
+    <footer>
+      Built for <a href="https://www.whatisbitcoin.com" target="_blank">WhatIsBitcoin.com</a>
+    </footer>
+  </div>
+
+  <!-- Why Modal -->
+  <div class="modal-overlay" id="why-modal">
+    <div class="modal">
+      <button class="modal-close" id="why-modal-close" aria-label="Close">&times;</button>
+      <h2>Why Entropy Engine?</h2>
+      <p>
+        Seed phrases feel magical, but they are just carefully generated randomness. Entropy Engine makes the invisible visible:
+        every Bitcoin seed word starts as binary entropy, and this tool shows exactly how 11 coin flips become one BIP39 word.
+      </p>
+      <p>
+        Newcomers should care because understanding entropy demystifies self-custody. The belief to leave with:
+        your seed phrase is not a password invented by a company — it is math you can verify with coin flips.
+      </p>
+    </div>
+  </div>
+
+  <!-- Donate Modal -->
+  <div class="modal-overlay" id="donate-modal">
+    <div class="modal">
+      <button class="modal-close" id="donate-modal-close" aria-label="Close">&times;</button>
+      <h2>Support This Project</h2>
+      <p>
+        If this tool helped you understand Bitcoin seed phrases, consider sending a value-for-value donation so we can keep building more Bitcoin-only educational tools.
+      </p>
+      <p>
+        <a href="https://whatsbitco.in/contribute" target="_blank">Contribute via WhatIsBitcoin.com</a>
+      </p>
+    </div>
+  </div>
+
+  <script>
+    // State
+    let bits = new Array(11).fill(0);
+    let useOneBasedIndex = false;
+
+    // Power values for each bit position
+    const powers = [1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1];
+
+    const bip39Words = [
+            "abandon", "ability", "able", "about", "above", "absent", "absorb", "abstract", "absurd", "abuse",
+            "access", "accident", "account", "accuse", "achieve", "acid", "acoustic", "acquire", "across", "act",
+            "action", "actor", "actress", "actual", "adapt", "add", "addict", "address", "adjust", "admit",
+            "adult", "advance", "advice", "aerobic", "affair", "afford", "afraid", "again", "age", "agent",
+            "agree", "ahead", "aim", "air", "airport", "aisle", "alarm", "album", "alcohol", "alert",
+            "alien", "all", "alley", "allow", "almost", "alone", "alpha", "already", "also", "alter",
+            "always", "amateur", "amazing", "among", "amount", "amused", "analyst", "anchor", "ancient", "anger",
+            "angle", "angry", "animal", "ankle", "announce", "annual", "another", "answer", "antenna", "antique",
+            "anxiety", "any", "apart", "apology", "appear", "apple", "approve", "april", "arch", "arctic",
+            "area", "arena", "argue", "arm", "armed", "armor", "army", "around", "arrange", "arrest",
+            "arrive", "arrow", "art", "artefact", "artist", "artwork", "ask", "aspect", "assault", "asset",
+            "assist", "assume", "asthma", "athlete", "atom", "attack", "attend", "attitude", "attract", "auction",
+            "audit", "august", "aunt", "author", "auto", "autumn", "average", "avocado", "avoid", "awake",
+            "aware", "away", "awesome", "awful", "awkward", "axis", "baby", "bachelor", "bacon", "badge",
+            "bag", "balance", "balcony", "ball", "bamboo", "banana", "banner", "bar", "barely", "bargain",
+            "barrel", "base", "basic", "basket", "battle", "beach", "bean", "beauty", "because", "become",
+            "beef", "before", "begin", "behave", "behind", "believe", "below", "belt", "bench", "benefit",
+            "best", "betray", "better", "between", "beyond", "bicycle", "bid", "bike", "bind", "biology",
+            "bird", "birth", "bitter", "black", "blade", "blame", "blanket", "blast", "bleak", "bless",
+            "blind", "blood", "blossom", "blouse", "blue", "blur", "blush", "board", "boat", "body",
+            "boil", "bomb", "bone", "bonus", "book", "boost", "border", "boring", "borrow", "boss",
+            "bottom", "bounce", "box", "boy", "bracket", "brain", "brand", "brass", "brave", "bread",
+            "breeze", "brick", "bridge", "brief", "bright", "bring", "brisk", "broccoli", "broken", "bronze",
+            "broom", "brother", "brown", "brush", "bubble", "buddy", "budget", "buffalo", "build", "bulb",
+            "bulk", "bullet", "bundle", "bunker", "burden", "burger", "burst", "bus", "business", "busy",
+            "butter", "buyer", "buzz", "cabbage", "cabin", "cable", "cactus", "cage", "cake", "call",
+            "calm", "camera", "camp", "can", "canal", "cancel", "candy", "cannon", "canoe", "canvas",
+            "canyon", "capable", "capital", "captain", "car", "carbon", "card", "cargo", "carpet", "carry",
+            "cart", "case", "cash", "casino", "castle", "casual", "cat", "catalog", "catch", "category",
+            "cattle", "caught", "cause", "caution", "cave", "ceiling", "celery", "cement", "census", "century",
+            "cereal", "certain", "chair", "chalk", "champion", "change", "chaos", "chapter", "charge", "chase",
+            "chat", "cheap", "check", "cheese", "chef", "cherry", "chest", "chicken", "chief", "child",
+            "chimney", "choice", "choose", "chronic", "chuckle", "chunk", "churn", "cigar", "cinnamon", "circle",
+            "citizen", "city", "civil", "claim", "clap", "clarify", "claw", "clay", "clean", "clerk",
+            "clever", "click", "client", "cliff", "climb", "clinic", "clip", "clock", "clog", "close",
+            "cloth", "cloud", "clown", "club", "clump", "cluster", "clutch", "coach", "coast", "coconut",
+            "code", "coffee", "coil", "coin", "collect", "color", "column", "combine", "come", "comfort",
+            "comic", "common", "company", "concert", "conduct", "confirm", "congress", "connect", "consider", "control",
+            "convince", "cook", "cool", "copper", "copy", "coral", "core", "corn", "correct", "cost",
+            "cotton", "couch", "country", "couple", "course", "cousin", "cover", "coyote", "crack", "cradle",
+            "craft", "cram", "crane", "crash", "crater", "crawl", "crazy", "cream", "credit", "creek",
+            "crew", "cricket", "crime", "crisp", "critic", "crop", "cross", "crouch", "crowd", "crucial",
+            "cruel", "cruise", "crumble", "crunch", "crush", "cry", "crystal", "cube", "culture", "cup",
+            "cupboard", "curious", "current", "curtain", "curve", "cushion", "custom", "cute", "cycle", "dad",
+            "damage", "damp", "dance", "danger", "daring", "dash", "daughter", "dawn", "day", "deal",
+            "debate", "debris", "decade", "december", "decide", "decline", "decorate", "decrease", "deer", "defense",
+            "define", "defy", "degree", "delay", "deliver", "demand", "demise", "denial", "dentist", "deny",
+            "depart", "depend", "deposit", "depth", "deputy", "derive", "describe", "desert", "design", "desk",
+            "despair", "destroy", "detail", "detect", "develop", "device", "devote", "diagram", "dial", "diamond",
+            "diary", "dice", "diesel", "diet", "differ", "digital", "dignity", "dilemma", "dinner", "dinosaur",
+            "direct", "dirt", "disagree", "discover", "disease", "dish", "dismiss", "disorder", "display", "distance",
+            "divert", "divide", "divorce", "dizzy", "doctor", "document", "dog", "doll", "dolphin", "domain",
+            "donate", "donkey", "donor", "door", "dose", "double", "dove", "draft", "dragon", "drama",
+            "drastic", "draw", "dream", "dress", "drift", "drill", "drink", "drip", "drive", "drop",
+            "drum", "dry", "duck", "dumb", "dune", "during", "dust", "dutch", "duty", "dwarf",
+            "dynamic", "eager", "eagle", "early", "earn", "earth", "easily", "east", "easy", "echo",
+            "ecology", "economy", "edge", "edit", "educate", "effort", "egg", "eight", "either", "elbow",
+            "elder", "electric", "elegant", "element", "elephant", "elevator", "elite", "else", "embark", "embody",
+            "embrace", "emerge", "emotion", "employ", "empower", "empty", "enable", "enact", "end", "endless",
+            "endorse", "enemy", "energy", "enforce", "engage", "engine", "enhance", "enjoy", "enlist", "enough",
+            "enrich", "enroll", "ensure", "enter", "entire", "entry", "envelope", "episode", "equal", "equip",
+            "era", "erase", "erode", "erosion", "error", "erupt", "escape", "essay", "essence", "estate",
+            "eternal", "ethics", "evidence", "evil", "evoke", "evolve", "exact", "example", "excess", "exchange",
+            "excite", "exclude", "excuse", "execute", "exercise", "exhaust", "exhibit", "exile", "exist", "exit",
+            "exotic", "expand", "expect", "expire", "explain", "expose", "express", "extend", "extra", "eye",
+            "eyebrow", "fabric", "face", "faculty", "fade", "faint", "faith", "fall", "false", "fame",
+            "family", "famous", "fan", "fancy", "fantasy", "farm", "fashion", "fat", "fatal", "father",
+            "fatigue", "fault", "favorite", "feature", "february", "federal", "fee", "feed", "feel", "female",
+            "fence", "festival", "fetch", "fever", "few", "fiber", "fiction", "field", "figure", "file",
+            "film", "filter", "final", "find", "fine", "finger", "finish", "fire", "firm", "first",
+            "fiscal", "fish", "fit", "fitness", "fix", "flag", "flame", "flash", "flat", "flavor",
+            "flee", "flight", "flip", "float", "flock", "floor", "flower", "fluid", "flush", "fly",
+            "foam", "focus", "fog", "foil", "fold", "follow", "food", "foot", "force", "forest",
+            "forget", "fork", "fortune", "forum", "forward", "fossil", "foster", "found", "fox", "fragile",
+            "frame", "frequent", "fresh", "friend", "fringe", "frog", "front", "frost", "frown", "frozen",
+            "fruit", "fuel", "fun", "funny", "furnace", "fury", "future", "gadget", "gain", "galaxy",
+            "gallery", "game", "gap", "garage", "garbage", "garden", "garlic", "garment", "gas", "gasp",
+            "gate", "gather", "gauge", "gaze", "general", "genius", "genre", "gentle", "genuine", "gesture",
+            "ghost", "giant", "gift", "giggle", "ginger", "giraffe", "girl", "give", "glad", "glance",
+            "glare", "glass", "glide", "glimpse", "globe", "gloom", "glory", "glove", "glow", "glue",
+            "goat", "goddess", "gold", "good", "goose", "gorilla", "gospel", "gossip", "govern", "gown",
+            "grab", "grace", "grain", "grant", "grape", "grass", "gravity", "great", "green", "grid",
+            "grief", "grit", "grocery", "group", "grow", "grunt", "guard", "guess", "guide", "guilt",
+            "guitar", "gun", "gym", "habit", "hair", "half", "hammer", "hamster", "hand", "happy",
+            "harbor", "hard", "harsh", "harvest", "hat", "have", "hawk", "hazard", "head", "health",
+            "heart", "heavy", "hedgehog", "height", "hello", "helmet", "help", "hen", "hero", "hidden",
+            "high", "hill", "hint", "hip", "hire", "history", "hobby", "hockey", "hold", "hole",
+            "holiday", "hollow", "home", "honey", "hood", "hope", "horn", "horror", "horse", "hospital",
+            "host", "hotel", "hour", "hover", "hub", "huge", "human", "humble", "humor", "hundred",
+            "hungry", "hunt", "hurdle", "hurry", "hurt", "husband", "hybrid", "ice", "icon", "idea",
+            "identify", "idle", "ignore", "ill", "illegal", "illness", "image", "imitate", "immense", "immune",
+            "impact", "impose", "improve", "impulse", "inch", "include", "income", "increase", "index", "indicate",
+            "indoor", "industry", "infant", "inflict", "inform", "inhale", "inherit", "initial", "inject", "injury",
+            "inmate", "inner", "innocent", "input", "inquiry", "insane", "insect", "inside", "inspire", "install",
+            "intact", "interest", "into", "invest", "invite", "involve", "iron", "island", "isolate", "issue",
+            "item", "ivory", "jacket", "jaguar", "jar", "jazz", "jealous", "jeans", "jelly", "jewel",
+            "job", "join", "joke", "journey", "joy", "judge", "juice", "jump", "jungle", "junior",
+            "junk", "just", "kangaroo", "keen", "keep", "ketchup", "key", "kick", "kid", "kidney",
+            "kind", "kingdom", "kiss", "kit", "kitchen", "kite", "kitten", "kiwi", "knee", "knife",
+            "knock", "know", "lab", "label", "labor", "ladder", "lady", "lake", "lamp", "language",
+            "laptop", "large", "later", "latin", "laugh", "laundry", "lava", "law", "lawn", "lawsuit",
+            "layer", "lazy", "leader", "leaf", "learn", "leave", "lecture", "left", "leg", "legal",
+            "legend", "leisure", "lemon", "lend", "length", "lens", "leopard", "lesson", "letter", "level",
+            "liar", "liberty", "library", "license", "life", "lift", "light", "like", "limb", "limit",
+            "link", "lion", "liquid", "list", "little", "live", "lizard", "load", "loan", "lobster",
+            "local", "lock", "logic", "lonely", "long", "loop", "lottery", "loud", "lounge", "love",
+            "loyal", "lucky", "luggage", "lumber", "lunar", "lunch", "luxury", "lyrics", "machine", "mad",
+            "magic", "magnet", "maid", "mail", "main", "major", "make", "mammal", "man", "manage",
+            "mandate", "mango", "mansion", "manual", "maple", "marble", "march", "margin", "marine", "market",
+            "marriage", "mask", "mass", "master", "match", "material", "math", "matrix", "matter", "maximum",
+            "maze", "meadow", "mean", "measure", "meat", "mechanic", "medal", "media", "melody", "melt",
+            "member", "memory", "mention", "menu", "mercy", "merge", "merit", "merry", "mesh", "message",
+            "metal", "method", "middle", "midnight", "milk", "million", "mimic", "mind", "minimum", "minor",
+            "minute", "miracle", "mirror", "misery", "miss", "mistake", "mix", "mixed", "mixture", "mobile",
+            "model", "modify", "mom", "moment", "monitor", "monkey", "monster", "month", "moon", "moral",
+            "more", "morning", "mosquito", "mother", "motion", "motor", "mountain", "mouse", "move", "movie",
+            "much", "muffin", "mule", "multiply", "muscle", "museum", "mushroom", "music", "must", "mutual",
+            "myself", "mystery", "myth", "naive", "name", "napkin", "narrow", "nasty", "nation", "nature",
+            "near", "neck", "need", "negative", "neglect", "neither", "nephew", "nerve", "nest", "net",
+            "network", "neutral", "never", "news", "next", "nice", "night", "noble", "noise", "nominee",
+            "noodle", "normal", "north", "nose", "notable", "note", "nothing", "notice", "novel", "now",
+            "nuclear", "number", "nurse", "nut", "oak", "obey", "object", "oblige", "obscure", "observe",
+            "obtain", "obvious", "occur", "ocean", "october", "odor", "off", "offer", "office", "often",
+            "oil", "okay", "old", "olive", "olympic", "omit", "once", "one", "onion", "online",
+            "only", "open", "opera", "opinion", "oppose", "option", "orange", "orbit", "orchard", "order",
+            "ordinary", "organ", "orient", "original", "orphan", "ostrich", "other", "outdoor", "outer", "output",
+            "outside", "oval", "oven", "over", "own", "owner", "oxygen", "oyster", "ozone", "pact",
+            "paddle", "page", "pair", "palace", "palm", "panda", "panel", "panic", "panther", "paper",
+            "parade", "parent", "park", "parrot", "party", "pass", "patch", "path", "patient", "patrol",
+            "pattern", "pause", "pave", "payment", "peace", "peanut", "pear", "peasant", "pelican", "pen",
+            "penalty", "pencil", "people", "pepper", "perfect", "permit", "person", "pet", "phone", "photo",
+            "phrase", "physical", "piano", "picnic", "picture", "piece", "pig", "pigeon", "pill", "pilot",
+            "pink", "pioneer", "pipe", "pistol", "pitch", "pizza", "place", "planet", "plastic", "plate",
+            "play", "please", "pledge", "pluck", "plug", "plunge", "poem", "poet", "point", "polar",
+            "pole", "police", "pond", "pony", "pool", "popular", "portion", "position", "possible", "post",
+            "potato", "pottery", "poverty", "powder", "power", "practice", "praise", "predict", "prefer", "prepare",
+            "present", "pretty", "prevent", "price", "pride", "primary", "print", "priority", "prison", "private",
+            "prize", "problem", "process", "produce", "profit", "program", "project", "promote", "proof", "property",
+            "prosper", "protect", "proud", "provide", "public", "pudding", "pull", "pulp", "pulse", "pumpkin",
+            "punch", "pupil", "puppy", "purchase", "purity", "purpose", "purse", "push", "put", "puzzle",
+            "pyramid", "quality", "quantum", "quarter", "question", "quick", "quit", "quiz", "quote", "rabbit",
+            "raccoon", "race", "rack", "radar", "radio", "rail", "rain", "raise", "rally", "ramp",
+            "ranch", "random", "range", "rapid", "rare", "rate", "rather", "raven", "raw", "razor",
+            "ready", "real", "reason", "rebel", "rebuild", "recall", "receive", "recipe", "record", "recycle",
+            "reduce", "reflect", "reform", "refuse", "region", "regret", "regular", "reject", "relax", "release",
+            "relief", "rely", "remain", "remember", "remind", "remove", "render", "renew", "rent", "reopen",
+            "repair", "repeat", "replace", "report", "require", "rescue", "resemble", "resist", "resource", "response",
+            "result", "retire", "retreat", "return", "reunion", "reveal", "review", "reward", "rhythm", "rib",
+            "ribbon", "rice", "rich", "ride", "ridge", "rifle", "right", "rigid", "ring", "riot",
+            "ripple", "risk", "ritual", "rival", "river", "road", "roast", "robot", "robust", "rocket",
+            "romance", "roof", "rookie", "room", "rose", "rotate", "rough", "round", "route", "royal",
+            "rubber", "rude", "rug", "rule", "run", "runway", "rural", "sad", "saddle", "sadness",
+            "safe", "sail", "salad", "salmon", "salon", "salt", "salute", "same", "sample", "sand",
+            "satisfy", "satoshi", "sauce", "sausage", "save", "say", "scale", "scan", "scare", "scatter",
+            "scene", "scheme", "school", "science", "scissors", "scorpion", "scout", "scrap", "screen", "script",
+            "scrub", "sea", "search", "season", "seat", "second", "secret", "section", "security", "seed",
+            "seek", "segment", "select", "sell", "seminar", "senior", "sense", "sentence", "series", "service",
+            "session", "settle", "setup", "seven", "shadow", "shaft", "shallow", "share", "shed", "shell",
+            "sheriff", "shield", "shift", "shine", "ship", "shiver", "shock", "shoe", "shoot", "shop",
+            "short", "shoulder", "shove", "shrimp", "shrug", "shuffle", "shy", "sibling", "sick", "side",
+            "siege", "sight", "sign", "silent", "silk", "silly", "silver", "similar", "simple", "since",
+            "sing", "siren", "sister", "situate", "six", "size", "skate", "sketch", "ski", "skill",
+            "skin", "skirt", "skull", "slab", "slam", "sleep", "slender", "slice", "slide", "slight",
+            "slim", "slogan", "slot", "slow", "slush", "small", "smart", "smile", "smoke", "smooth",
+            "snack", "snake", "snap", "sniff", "snow", "soap", "soccer", "social", "sock", "soda",
+            "soft", "solar", "soldier", "solid", "solution", "solve", "someone", "song", "soon", "sorry",
+            "sort", "soul", "sound", "soup", "source", "south", "space", "spare", "spatial", "spawn",
+            "speak", "special", "speed", "spell", "spend", "sphere", "spice", "spider", "spike", "spin",
+            "spirit", "split", "spoil", "sponsor", "spoon", "sport", "spot", "spray", "spread", "spring",
+            "spy", "square", "squeeze", "squirrel", "stable", "stadium", "staff", "stage", "stairs", "stamp",
+            "stand", "start", "state", "stay", "steak", "steel", "stem", "step", "stereo", "stick",
+            "still", "sting", "stock", "stomach", "stone", "stool", "story", "stove", "strategy", "street",
+            "strike", "strong", "struggle", "student", "stuff", "stumble", "style", "subject", "submit", "subway",
+            "success", "such", "sudden", "suffer", "sugar", "suggest", "suit", "summer", "sun", "sunny",
+            "sunset", "super", "supply", "supreme", "sure", "surface", "surge", "surprise", "surround", "survey",
+            "suspect", "sustain", "swallow", "swamp", "swap", "swarm", "swear", "sweet", "swift", "swim",
+            "swing", "switch", "sword", "symbol", "symptom", "syrup", "system", "table", "tackle", "tag",
+            "tail", "talent", "talk", "tank", "tape", "target", "task", "taste", "tattoo", "taxi",
+            "teach", "team", "tell", "ten", "tenant", "tennis", "tent", "term", "test", "text",
+            "thank", "that", "theme", "then", "theory", "there", "they", "thing", "this", "thought",
+            "three", "thrive", "throw", "thumb", "thunder", "ticket", "tide", "tiger", "tilt", "timber",
+            "time", "tiny", "tip", "tired", "tissue", "title", "toast", "tobacco", "today", "toddler",
+            "toe", "together", "toilet", "token", "tomato", "tomorrow", "tone", "tongue", "tonight", "tool",
+            "tooth", "top", "topic", "topple", "torch", "tornado", "tortoise", "toss", "total", "tourist",
+            "toward", "tower", "town", "toy", "track", "trade", "traffic", "tragic", "train", "transfer",
+            "trap", "trash", "travel", "tray", "treat", "tree", "trend", "trial", "tribe", "trick",
+            "trigger", "trim", "trip", "trophy", "trouble", "truck", "true", "truly", "trumpet", "trust",
+            "truth", "try", "tube", "tuition", "tumble", "tuna", "tunnel", "turkey", "turn", "turtle",
+            "twelve", "twenty", "twice", "twin", "twist", "two", "type", "typical", "ugly", "umbrella",
+            "unable", "unaware", "uncle", "uncover", "under", "undo", "unfair", "unfold", "unhappy", "uniform",
+            "unique", "unit", "universe", "unknown", "unlock", "until", "unusual", "unveil", "update", "upgrade",
+            "uphold", "upon", "upper", "upset", "urban", "urge", "usage", "use", "used", "useful",
+            "useless", "usual", "utility", "vacant", "vacuum", "vague", "valid", "valley", "valve", "van",
+            "vanish", "vapor", "various", "vast", "vault", "vehicle", "velvet", "vendor", "venture", "venue",
+            "verb", "verify", "version", "very", "vessel", "veteran", "viable", "vibrant", "vicious", "victory",
+            "video", "view", "village", "vintage", "violin", "virtual", "virus", "visa", "visit", "visual",
+            "vital", "vivid", "vocal", "voice", "void", "volcano", "volume", "vote", "voyage", "wage",
+            "wagon", "wait", "walk", "wall", "walnut", "want", "warfare", "warm", "warrior", "wash",
+            "wasp", "waste", "water", "wave", "way", "wealth", "weapon", "wear", "weasel", "weather",
+            "web", "wedding", "weekend", "weird", "welcome", "west", "wet", "whale", "what", "wheat",
+            "wheel", "when", "where", "whip", "whisper", "wide", "width", "wife", "wild", "will",
+            "win", "window", "wine", "wing", "wink", "winner", "winter", "wire", "wisdom", "wise",
+            "wish", "witness", "wolf", "woman", "wonder", "wood", "wool", "word", "work", "world",
+            "worry", "worth", "wrap", "wreck", "wrestle", "wrist", "write", "wrong", "yard", "year",
+            "yellow", "you", "young", "youth", "zebra", "zero", "zone", "zoo"
+        ];
+
+    // Initialize
+    function init() {
+      renderBits();
+      updateCalculation();
+      setupModals();
+    }
+
+    // Render bit boxes
+    function renderBits() {
+      const grid = document.getElementById('bitsGrid');
+      grid.innerHTML = '';
+
+      bits.forEach((bit, index) => {
+        const box = document.createElement('div');
+        box.className = `bit-box ${bit === 1 ? 'active' : ''}`;
+        box.onclick = () => toggleBit(index);
+
+        const position = document.createElement('div');
+        position.className = 'bit-position';
+        position.textContent = `Bit ${index + 1}`;
+
+        const value = document.createElement('div');
+        value.className = 'bit-value';
+        value.textContent = bit;
+
+        const math = document.createElement('div');
+        math.className = 'bit-math';
+        math.textContent = `${bit} × 2^${10 - index} = ${bit * powers[index]}`;
+
+        box.appendChild(position);
+        box.appendChild(value);
+        box.appendChild(math);
+        grid.appendChild(box);
+      });
+    }
+
+    // Toggle a single bit
+    function toggleBit(index) {
+      bits[index] = bits[index] === 0 ? 1 : 0;
+      renderBits();
+      updateCalculation();
+    }
+
+    // Flip all coins randomly
+    function flipAllCoins() {
+      bits = bits.map(() => Math.random() < 0.5 ? 0 : 1);
+      renderBits();
+      updateCalculation();
+    }
+
+    // Clear all bits
+    function clearAll() {
+      bits = new Array(11).fill(0);
+      renderBits();
+      updateCalculation();
+    }
+
+    // Set all bits to 1
+    function setAllOnes() {
+      bits = new Array(11).fill(1);
+      renderBits();
+      updateCalculation();
+    }
+
+    // Toggle between 0-based and 1-based indexing
+    function toggleIndex() {
+      useOneBasedIndex = document.getElementById('indexToggle').checked;
+      const label = document.getElementById('indexValue');
+      const range = document.getElementById('finalRange');
+
+      if (useOneBasedIndex) {
+        label.textContent = '1-based';
+        range.textContent = 'Range: 1 to 2048';
+      } else {
+        label.textContent = '0-based';
+        range.textContent = 'Range: 0 to 2047';
+      }
+
+      updateCalculation();
+    }
+
+    // Update calculation display and BIP39 word
+    function updateCalculation() {
+      const calcDiv = document.getElementById('calculation');
+      let total = 0;
+      let html = '';
+
+      bits.forEach((bit, index) => {
+        const power = 10 - index;
+        const value = bit * powers[index];
+        total += value;
+
+        html += `
+          <div class="calc-row">
+            <span class="calc-bit">Bit ${index + 1}:</span>
+            <span class="calc-formula">${bit} × 2^${power} = ${value}</span>
+            <span class="calc-result">+${value}</span>
+          </div>
+        `;
+      });
+
+      html += `
+        <div class="calc-row" style="border-top: 1px solid var(--border); margin-top: 0.5rem; padding-top: 0.75rem;">
+          <span class="calc-bit" style="color: var(--green);">TOTAL:</span>
+          <span class="calc-formula">Sum of all bits</span>
+          <span class="calc-result" style="font-size: 1rem;">${total}</span>
+        </div>
+      `;
+
+      calcDiv.innerHTML = html;
+
+      const finalNumber = useOneBasedIndex ? total + 1 : total;
+      document.getElementById('finalNumber').textContent = finalNumber;
+
+      const word = bip39Words[total] || '???';
+      document.getElementById('bip39Word').textContent = word;
+    }
+
+    // Modal behavior
+    function setupModals() {
+      const whyBtn = document.getElementById('why-btn');
+      const whyModal = document.getElementById('why-modal');
+      const whyClose = document.getElementById('why-modal-close');
+      const donateBtn = document.getElementById('donate-btn');
+      const donateModal = document.getElementById('donate-modal');
+      const donateClose = document.getElementById('donate-modal-close');
+
+      const open = (m) => m.classList.add('open');
+      const close = (m) => m.classList.remove('open');
+
+      whyBtn.addEventListener('click', () => open(whyModal));
+      whyClose.addEventListener('click', () => close(whyModal));
+      whyModal.addEventListener('click', (e) => { if (e.target === whyModal) close(whyModal); });
+
+      donateBtn.addEventListener('click', () => open(donateModal));
+      donateClose.addEventListener('click', () => close(donateModal));
+      donateModal.addEventListener('click', (e) => { if (e.target === donateModal) close(donateModal); });
+    }
+
+    // Initialize on load
+    init();
+  </script>
+</body>
+</html>
