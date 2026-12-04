@@ -31,54 +31,38 @@
     a { color: var(--bitcoin-orange); text-decoration: none; }
     a:hover { text-decoration: underline; }
 
-    /* Compact widget app bar */
-    .widget-app-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 1rem 1.25rem;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface);
-      flex-wrap: wrap;
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
     }
 
-    .widget-app-bar .widget-title {
-      font-size: 1.15rem;
+    header h1 {
+      font-size: clamp(2rem, 6vw, 3rem);
       font-weight: 800;
-      color: var(--text);
-    }
-
-    .widget-actions {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-    }
-
-    .why-btn, .donate-btn {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      padding: 0.5rem 1rem;
-      border-radius: 999px;
-      font-weight: 600;
+      letter-spacing: -0.02em;
       cursor: pointer;
-      transition: border-color 0.2s, color 0.2s;
+      display: inline-block;
     }
 
-    .why-btn:hover {
-      border-color: var(--bitcoin-orange);
-      color: var(--bitcoin-orange);
+    header h1 span { color: var(--bitcoin-orange); }
+
+    header p {
+      color: var(--muted);
+      margin-top: 0.75rem;
+      font-size: 1.1rem;
+      max-width: 650px;
+      margin-left: auto;
+      margin-right: auto;
     }
 
-    .donate-btn {
-      border-color: var(--bitcoin-orange);
-      color: var(--bitcoin-orange);
+    @keyframes flip {
+      0% { transform: rotateY(0deg); }
+      50% { transform: rotateY(90deg); }
+      100% { transform: rotateY(0deg); }
     }
 
-    .donate-btn:hover {
-      background: var(--bitcoin-orange);
-      color: #fff;
+    .flipping {
+      animation: flip 0.3s ease-in-out;
     }
 
     .container {
@@ -323,64 +307,15 @@
       font-size: 0.875rem;
       padding-top: 1rem;
     }
-
-    .modal-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.8);
-      z-index: 300;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem 1rem;
-    }
-
-    .modal-overlay.open { display: flex; }
-
-    .modal {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      max-width: 560px;
-      width: 100%;
-      padding: 1.5rem;
-      position: relative;
-    }
-
-    .modal h2 {
-      font-size: 1.35rem;
-      margin-bottom: 1rem;
-      color: var(--bitcoin-orange);
-    }
-
-    .modal p {
-      color: var(--muted);
-      line-height: 1.6;
-      margin-bottom: 0.75rem;
-    }
-
-    .modal-close {
-      position: absolute;
-      top: 0.75rem;
-      right: 1rem;
-      background: none;
-      border: none;
-      color: var(--muted);
-      font-size: 1.5rem;
-      cursor: pointer;
-    }
   </style>
 </head>
 <body>
-  <div class="widget-app-bar">
-    <div class="widget-title">Entropy Engine</div>
-    <div class="widget-actions">
-      <button class="why-btn" id="why-btn">Why</button>
-      <button class="donate-btn" id="donate-btn">Donate</button>
-    </div>
-  </div>
-
   <div class="container">
+    <header>
+      <h1 onclick="resetPage()" title="Click to reset">Entropy <span>Engine</span></h1>
+      <p>See how 11 coin flips generate one Bitcoin seed phrase word. Each flip creates 1 bit of entropy, resulting in a number from 0-2047 that maps to a BIP39 word.</p>
+    </header>
+
     <div class="card">
       <h2>11 Coin Flips = 1 BIP39 Word</h2>
       <p class="subtitle">Each flip creates 1 bit of entropy. Click a box to flip it, or use the buttons below.</p>
@@ -436,36 +371,6 @@
     <footer>
       Built for <a href="https://www.whatisbitcoin.com" target="_blank">WhatIsBitcoin.com</a>
     </footer>
-  </div>
-
-  <!-- Why Modal -->
-  <div class="modal-overlay" id="why-modal">
-    <div class="modal">
-      <button class="modal-close" id="why-modal-close" aria-label="Close">&times;</button>
-      <h2>Why Entropy Engine?</h2>
-      <p>
-        Seed phrases feel magical, but they are just carefully generated randomness. Entropy Engine makes the invisible visible:
-        every Bitcoin seed word starts as binary entropy, and this tool shows exactly how 11 coin flips become one BIP39 word.
-      </p>
-      <p>
-        Newcomers should care because understanding entropy demystifies self-custody. The belief to leave with:
-        your seed phrase is not a password invented by a company — it is math you can verify with coin flips.
-      </p>
-    </div>
-  </div>
-
-  <!-- Donate Modal -->
-  <div class="modal-overlay" id="donate-modal">
-    <div class="modal">
-      <button class="modal-close" id="donate-modal-close" aria-label="Close">&times;</button>
-      <h2>Support This Project</h2>
-      <p>
-        If this tool helped you understand Bitcoin seed phrases, consider sending a value-for-value donation so we can keep building more Bitcoin-only educational tools.
-      </p>
-      <p>
-        <a href="https://whatsbitco.in/contribute" target="_blank">Contribute via WhatIsBitcoin.com</a>
-      </p>
-    </div>
   </div>
 
   <script>
@@ -688,7 +593,21 @@
     function init() {
       renderBits();
       updateCalculation();
-      setupModals();
+    }
+
+    // Reset page to initial state
+    function resetPage() {
+      bits = new Array(11).fill(0);
+      useOneBasedIndex = false;
+      document.getElementById('indexToggle').checked = false;
+      document.getElementById('indexValue').textContent = '0-based';
+      document.getElementById('finalRange').textContent = 'Range: 0 to 2047';
+      renderBits();
+      updateCalculation();
+
+      const header = document.querySelector('header h1');
+      header.style.transform = 'scale(0.95)';
+      setTimeout(() => { header.style.transform = ''; }, 150);
     }
 
     // Render bit boxes
@@ -722,16 +641,28 @@
 
     // Toggle a single bit
     function toggleBit(index) {
-      bits[index] = bits[index] === 0 ? 1 : 0;
-      renderBits();
-      updateCalculation();
+      const box = document.querySelectorAll('.bit-box')[index];
+      if (box) box.classList.add('flipping');
+
+      setTimeout(() => {
+        bits[index] = bits[index] === 0 ? 1 : 0;
+        renderBits();
+        updateCalculation();
+        if (box) box.classList.remove('flipping');
+      }, 150);
     }
 
     // Flip all coins randomly
     function flipAllCoins() {
-      bits = bits.map(() => Math.random() < 0.5 ? 0 : 1);
-      renderBits();
-      updateCalculation();
+      const boxes = document.querySelectorAll('.bit-box');
+      boxes.forEach(box => box.classList.add('flipping'));
+
+      setTimeout(() => {
+        bits = bits.map(() => Math.random() < 0.5 ? 0 : 1);
+        renderBits();
+        updateCalculation();
+        boxes.forEach(box => box.classList.remove('flipping'));
+      }, 300);
     }
 
     // Clear all bits
@@ -800,27 +731,6 @@
 
       const word = bip39Words[total] || '???';
       document.getElementById('bip39Word').textContent = word;
-    }
-
-    // Modal behavior
-    function setupModals() {
-      const whyBtn = document.getElementById('why-btn');
-      const whyModal = document.getElementById('why-modal');
-      const whyClose = document.getElementById('why-modal-close');
-      const donateBtn = document.getElementById('donate-btn');
-      const donateModal = document.getElementById('donate-modal');
-      const donateClose = document.getElementById('donate-modal-close');
-
-      const open = (m) => m.classList.add('open');
-      const close = (m) => m.classList.remove('open');
-
-      whyBtn.addEventListener('click', () => open(whyModal));
-      whyClose.addEventListener('click', () => close(whyModal));
-      whyModal.addEventListener('click', (e) => { if (e.target === whyModal) close(whyModal); });
-
-      donateBtn.addEventListener('click', () => open(donateModal));
-      donateClose.addEventListener('click', () => close(donateModal));
-      donateModal.addEventListener('click', (e) => { if (e.target === donateModal) close(donateModal); });
     }
 
     // Initialize on load
